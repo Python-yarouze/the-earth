@@ -18,8 +18,8 @@ describe("catalog", () => {
 
   it("splits real and fantasy placeables without overlap", () => {
     expect(REAL_PLACEABLE_IDS).toHaveLength(10);
-    expect(FANTASY_PLACEABLE_IDS).toHaveLength(21);
-    expect(PLACEABLE_IDS).toHaveLength(31);
+    expect(FANTASY_PLACEABLE_IDS).toHaveLength(25);
+    expect(PLACEABLE_IDS).toHaveLength(35);
     const real = new Set(REAL_PLACEABLE_IDS);
     for (const id of FANTASY_PLACEABLE_IDS) {
       expect(real.has(id)).toBe(false);

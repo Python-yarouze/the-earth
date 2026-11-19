@@ -317,13 +317,14 @@ export function loadProgress(): Progress {
       eightBodyBalances?: number;
     };
     const migratedUnlocked = (parsed.unlocked ?? ["mars"]).map((id) => {
-      if (id === "twinmoon") {
+      const rawId = String(id);
+      if (rawId === "twinmoon") {
         return "twins";
       }
-      if (id === "grazer") {
+      if (rawId === "grazer") {
         return "magma";
       }
-      return id;
+      return rawId;
     });
     const unlocked = uniqueIds(
       migratedUnlocked.filter((id): id is AppearanceId =>
