@@ -853,6 +853,18 @@ h2 {
 .swatch.relic {
   background: #f07828;
 }
+.swatch.twins {
+  background: #b8b0a8;
+}
+.swatch.magma {
+  background: #ff6020;
+}
+.swatch.morrow {
+  background: #4a8f9e;
+}
+.swatch.letter {
+  background: #e8dcc8;
+}
 
 .sel {
   font-size: 13px;

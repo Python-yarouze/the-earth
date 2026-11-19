@@ -21,9 +21,11 @@ export interface CollisionEvent {
   relSpeed: number;
 }
 
-export const BLACK_HOLE_MASS = SUN_MASS * 1.5;
+/** ~4 Jupiter merges (Jupiter mass 48). Was 1.5× sun — nearly unreachable by play. */
+export const BLACK_HOLE_MASS = SUN_MASS * 0.2;
 export const BLACK_HOLE_SWALLOW_FACTOR = 2.4;
-export const BIG_BANG_MASS = SUN_MASS * 3;
+/** Grow further after collapse, or swallow the sun. */
+export const BIG_BANG_MASS = SUN_MASS * 0.6;
 const MAX_DEBRIS = 8;
 const DEBRIS_COUNT = 3;
 
@@ -248,6 +250,18 @@ export function resolveCollisions(bodies: Body[]): CollisionEvent | null {
       }
       if (!collidingPair(a, b)) {
         continue;
+      }
+      // Bound twins should orbit, not merge into one lump.
+      if (a.appearance === "twins" && b.appearance === "twins") {
+        const n = normalize(sub(a.pos, b.pos));
+        const minSep = a.radius + b.radius + 0.8;
+        const d = dist(a.pos, b.pos);
+        if (d < minSep && length(n) > 1e-6) {
+          const push = (minSep - d) * 0.5;
+          a.pos = add(a.pos, scale(n, push));
+          b.pos = add(b.pos, scale(n, -push));
+        }
+        return null;
       }
       const rel = relativeSpeed(a, b);
       let kind = classifyCollision(a, b, rel);

@@ -23,18 +23,28 @@ function pairScale(
   b: Body,
   earth: Body | undefined,
   sun: Body | undefined,
+  bodies: readonly Body[],
 ): number | null {
   if (isCentral(a) || isCentral(b)) {
     const moon = a.appearance === "moon" ? a : b.appearance === "moon" ? b : null;
+    const twin = a.appearance === "twins" ? a : b.appearance === "twins" ? b : null;
     const central = isCentral(a) ? a : b;
     if (moon && earth && central.kind === "sun" && isEarthMoon(moon, earth, sun)) {
       // Hierarchical satellite: ignore solar tide while bound (smooth Earth orbit).
+      return null;
+    }
+    if (twin && central.kind === "sun" && isBoundTwin(twin, bodies)) {
+      // Bound twins take solar accel from their barycenter instead.
       return null;
     }
     return 1;
   }
   // Earth–moon always full strength (natural satellite motion).
   if (a.appearance === "moon" || b.appearance === "moon") {
+    return 1;
+  }
+  // Twin binary: full mutual gravity while paired.
+  if (a.appearance === "twins" && b.appearance === "twins" && areBoundTwins(a, b, bodies)) {
     return 1;
   }
   if (!a.peerGravity || !b.peerGravity) {
@@ -65,7 +75,7 @@ export function accelerations(
       if (opts?.skipEphemeral && (a.ephemeral || b.ephemeral)) {
         continue;
       }
-      const pair = pairScale(a, b, earth, sun);
+      const pair = pairScale(a, b, earth, sun, bodies);
       if (pair === null) {
         continue;
       }
@@ -108,6 +118,44 @@ export function accelerations(
       acc[i].z += aez;
     }
   }
+  // Bound twins: solar gravity at the barycenter, shared by both.
+  if (sun && sun.alive) {
+    const seen = new Set<number>();
+    for (let i = 0; i < n; i++) {
+      const a = bodies[i];
+      if (!a.alive || a.appearance !== "twins" || seen.has(a.id)) {
+        continue;
+      }
+      const b = findTwinPartner(a, bodies);
+      if (!b || !areBoundTwins(a, b, bodies)) {
+        continue;
+      }
+      seen.add(a.id);
+      seen.add(b.id);
+      const m = a.mass + b.mass;
+      const cx = (a.pos.x * a.mass + b.pos.x * b.mass) / m;
+      const cy = (a.pos.y * a.mass + b.pos.y * b.mass) / m;
+      const cz = (a.pos.z * a.mass + b.pos.z * b.mass) / m;
+      const dx = sun.pos.x - cx;
+      const dy = sun.pos.y - cy;
+      const dz = sun.pos.z - cz;
+      const r2 = dx * dx + dy * dy + dz * dz + EPS2;
+      const inv = 1 / Math.sqrt(r2);
+      const inv3 = inv * inv * inv;
+      const asx = g * dx * inv3 * sun.mass;
+      const asy = g * dy * inv3 * sun.mass;
+      const asz = g * dz * inv3 * sun.mass;
+      acc[i].x += asx;
+      acc[i].y += asy;
+      acc[i].z += asz;
+      const j = bodies.indexOf(b);
+      if (j >= 0) {
+        acc[j].x += asx;
+        acc[j].y += asy;
+        acc[j].z += asz;
+      }
+    }
+  }
   return acc;
 }
 
@@ -134,6 +182,65 @@ function syncMoonSpin(bodies: readonly Body[], dt: number): void {
   }
 }
 
+/**
+ * Keep twin binaries whirling around their barycenter so the pair reads as one
+ * spinning world. Boosted above pure Kepler so the "spin" is obvious while watching.
+ */
+function syncTwinBinary(bodies: Body[], dt: number, g: number): void {
+  const seen = new Set<number>();
+  for (const a of bodies) {
+    if (!a.alive || a.appearance !== "twins" || seen.has(a.id)) {
+      continue;
+    }
+    const b = findTwinPartner(a, bodies);
+    if (!b || !areBoundTwins(a, b, bodies)) {
+      continue;
+    }
+    seen.add(a.id);
+    seen.add(b.id);
+
+    const m = a.mass + b.mass;
+    const com = vec3(
+      (a.pos.x * a.mass + b.pos.x * b.mass) / m,
+      (a.pos.y * a.mass + b.pos.y * b.mass) / m,
+      (a.pos.z * a.mass + b.pos.z * b.mass) / m,
+    );
+    const comVel = vec3(
+      (a.vel.x * a.mass + b.vel.x * b.mass) / m,
+      (a.vel.y * a.mass + b.vel.y * b.mass) / m,
+      (a.vel.z * a.mass + b.vel.z * b.mass) / m,
+    );
+
+    let sep = dist(a.pos, b.pos);
+    const minSep = Math.max(TWIN_ORBIT_R * 0.85, a.radius + b.radius + 2);
+    if (sep < minSep) {
+      sep = minSep;
+      const along = length(sub(a.pos, b.pos)) > 1e-6 ? normalize(sub(a.pos, b.pos)) : vec3(0, 0, 1);
+      const ra = sep * (b.mass / m);
+      const rb = sep * (a.mass / m);
+      a.pos = add(com, scale(along, ra));
+      b.pos = add(com, scale(along, -rb));
+    }
+
+    const rVec = sub(a.pos, b.pos);
+    const vRel = circularSpeed(a.mass, b.mass, sep, g) * TWIN_SPIN_BOOST;
+    const t = orbitalTangent(rVec);
+    a.vel = add(comVel, scale(t, vRel * (b.mass / m)));
+    b.vel = add(comVel, scale(t, -vRel * (a.mass / m)));
+
+    // Tidal lock: each lobe faces the partner; spin matches binary angular rate.
+    const omega = vRel / sep;
+    a.spinRate = omega;
+    b.spinRate = omega;
+    a.spin += omega * dt;
+    b.spin += omega * dt;
+  }
+}
+
+function isSyncedSpinBody(body: Body): boolean {
+  return body.appearance === "moon" || body.appearance === "twins";
+}
+
 function applyVerlet(bodies: Body[], dt: number, g: number): void {
   const a0 = accelerations(bodies, g);
   for (let i = 0; i < bodies.length; i++) {
@@ -147,11 +254,12 @@ function applyVerlet(bodies: Body[], dt: number, g: number): void {
     b.pos.x += b.vel.x * dt;
     b.pos.y += b.vel.y * dt;
     b.pos.z += b.vel.z * dt;
-    if (b.appearance !== "moon") {
+    if (!isSyncedSpinBody(b)) {
       b.spin += dt * b.spinRate;
     }
   }
   syncMoonSpin(bodies, dt);
+  syncTwinBinary(bodies, dt, g);
   const a1 = accelerations(bodies, g);
   for (let i = 0; i < bodies.length; i++) {
     const b = bodies[i];
@@ -218,11 +326,12 @@ function applyVerletFinale(bodies: Body[], dt: number, g: number): void {
     b.pos.x += b.vel.x * dt;
     b.pos.y += b.vel.y * dt;
     b.pos.z += b.vel.z * dt;
-    if (b.appearance !== "moon") {
+    if (!isSyncedSpinBody(b)) {
       b.spin += dt * b.spinRate;
     }
   }
   syncMoonSpin(bodies, dt);
+  syncTwinBinary(bodies, dt, g);
   const a1 = accelerations(bodies, g, { skipEphemeral: true });
   for (let i = 0; i < bodies.length; i++) {
     const b = bodies[i];
@@ -241,6 +350,15 @@ export function stepFinale(bodies: Body[], dt = DT, g = G): void {
   for (let i = 0; i < n; i++) {
     applyVerletFinale(bodies, sub, g);
   }
+}
+
+/** True while a body is inside the solar heat shell (but not yet instantly burned). */
+export function isInSolarHeatShell(body: Body, sun: Body): boolean {
+  if (!body.alive || body.id === sun.id || body.appearance === "blackhole") {
+    return false;
+  }
+  const r = dist(body.pos, sun.pos);
+  return r < sun.radius * SUN_HEAT_FACTOR;
 }
 
 /** Heat and burn bodies that skim the sun. Returns a burn event if something is lost. */
@@ -383,6 +501,49 @@ function primaryBody(bodies: readonly Body[]): Body | undefined {
 export const MOON_ORBIT_R = 5.2;
 export const MOON_CAPTURE_R = 14;
 
+/** Separation of a placed twin binary around its barycenter (centers, not surfaces). */
+export const TWIN_ORBIT_R = 10;
+export const TWIN_CAPTURE_R = 22;
+/** Speeds mutual orbit so the pair reads as one spinning planet while watching. */
+export const TWIN_SPIN_BOOST = 2.8;
+
+export function findTwinPartner(body: Body, bodies: readonly Body[]): Body | null {
+  if (body.appearance !== "twins" || !body.alive) {
+    return null;
+  }
+  let best: Body | null = null;
+  let bestD = TWIN_CAPTURE_R;
+  for (const other of bodies) {
+    if (!other.alive || other.id === body.id || other.appearance !== "twins") {
+      continue;
+    }
+    const d = dist(body.pos, other.pos);
+    if (d > 0.4 && d < bestD) {
+      bestD = d;
+      best = other;
+    }
+  }
+  return best;
+}
+
+export function areBoundTwins(a: Body, b: Body, bodies: readonly Body[]): boolean {
+  if (a.appearance !== "twins" || b.appearance !== "twins") {
+    return false;
+  }
+  if (!a.alive || !b.alive || a.id === b.id) {
+    return false;
+  }
+  if (dist(a.pos, b.pos) > TWIN_CAPTURE_R) {
+    return false;
+  }
+  return findTwinPartner(a, bodies)?.id === b.id && findTwinPartner(b, bodies)?.id === a.id;
+}
+
+export function isBoundTwin(body: Body, bodies: readonly Body[]): boolean {
+  const partner = findTwinPartner(body, bodies);
+  return partner !== null && areBoundTwins(body, partner, bodies);
+}
+
 export function isEarthMoon(moon: Body, earth: Body, sun: Body | undefined): boolean {
   if (moon.appearance !== "moon" || !moon.alive) {
     return false;
@@ -447,6 +608,62 @@ export type CircularOrbitOptions = {
   preservePositions?: boolean;
 };
 
+function applyTwinOrbits(bodies: Body[], sun: Body, g: number, preservePositions: boolean): void {
+  const seen = new Set<number>();
+  for (const a of bodies) {
+    if (!a.alive || a.appearance !== "twins" || seen.has(a.id)) {
+      continue;
+    }
+    const b = findTwinPartner(a, bodies);
+    if (!b || !areBoundTwins(a, b, bodies)) {
+      continue;
+    }
+    seen.add(a.id);
+    seen.add(b.id);
+
+    const m = a.mass + b.mass;
+    let cx = (a.pos.x * a.mass + b.pos.x * b.mass) / m;
+    let cy = (a.pos.y * a.mass + b.pos.y * b.mass) / m;
+    let cz = (a.pos.z * a.mass + b.pos.z * b.mass) / m;
+    let sep = dist(a.pos, b.pos);
+    if (!preservePositions || sep < a.radius + b.radius + 1) {
+      sep = Math.max(TWIN_ORBIT_R, a.radius + b.radius + 1.5);
+      const sunDir = sub(vec3(cx, cy, cz), sun.pos);
+      const along = orbitalTangent(length(sunDir) > 1e-6 ? sunDir : vec3(1, 0, 0));
+      const ra = sep * (b.mass / m);
+      const rb = sep * (a.mass / m);
+      a.pos = add(vec3(cx, cy, cz), scale(along, ra));
+      b.pos = add(vec3(cx, cy, cz), scale(along, -rb));
+      cx = (a.pos.x * a.mass + b.pos.x * b.mass) / m;
+      cy = (a.pos.y * a.mass + b.pos.y * b.mass) / m;
+      cz = (a.pos.z * a.mass + b.pos.z * b.mass) / m;
+      sep = dist(a.pos, b.pos);
+    }
+
+    const com = vec3(cx, cy, cz);
+    const fake = {
+      ...a,
+      pos: com,
+      mass: m,
+      vel: vec3(),
+    } as Body;
+    const circ = twoBodyCircular(sun, fake, g);
+    const sign = a.orbitSign ?? 1;
+    const comVel = scale(circ.planetVel, sign);
+
+    const rVec = sub(a.pos, b.pos);
+    const vRel = circularSpeed(a.mass, b.mass, sep, g) * TWIN_SPIN_BOOST;
+    const t = orbitalTangent(rVec);
+    const va = scale(t, vRel * (b.mass / m));
+    const vb = scale(t, -vRel * (a.mass / m));
+    a.vel = add(comVel, va);
+    b.vel = add(comVel, vb);
+    const omega = vRel / sep;
+    a.spinRate = omega;
+    b.spinRate = omega;
+  }
+}
+
 /** Keplerian circular velocity around the sun (or heaviest body). Moons near Earth orbit Earth. */
 export function applyCircularOrbits(bodies: Body[], g = G, options: CircularOrbitOptions = {}): void {
   const preservePositions = options.preservePositions ?? false;
@@ -465,11 +682,23 @@ export function applyCircularOrbits(bodies: Body[], g = G, options: CircularOrbi
     if (earth && isEarthMoon(b, earth, sun)) {
       continue;
     }
+    if (isBoundTwin(b, bodies)) {
+      continue;
+    }
     const circ = twoBodyCircular(sun, b, g);
     const sign = b.orbitSign ?? 1;
     b.vel.x = circ.planetVel.x * sign;
     b.vel.y = circ.planetVel.y * sign;
     b.vel.z = circ.planetVel.z * sign;
+    px += b.mass * b.vel.x;
+    py += b.mass * b.vel.y;
+    pz += b.mass * b.vel.z;
+  }
+  applyTwinOrbits(bodies, sun, g, preservePositions);
+  for (const b of bodies) {
+    if (!b.alive || b.id === sun.id || !isBoundTwin(b, bodies)) {
+      continue;
+    }
     px += b.mass * b.vel.x;
     py += b.mass * b.vel.y;
     pz += b.mass * b.vel.z;

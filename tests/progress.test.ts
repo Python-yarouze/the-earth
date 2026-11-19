@@ -4,6 +4,8 @@ import { DISCOVERIES } from "../src/game/discoveries";
 import {
   CHIME_LOOP_THRESHOLD,
   EXTRA_DEFS,
+  DUAL_MOON_SURVIVE_SEC,
+  MORROW_EXTRA_YEARS,
   SUN_LONG_STABLES,
   SUN_WATCH_SEC,
   TWELVE_BODY_THRESHOLD,
@@ -30,6 +32,8 @@ function zeroBaselines(): PostSolarBaselines {
     sessionYears: 0,
     sunImpacts: 0,
     moonSurviveSec: 0,
+    dualMoonSurviveSec: 0,
+    perihelionSkims: 0,
     shipsSeen: 0,
     shatters: 0,
     twinBalances: 0,
@@ -108,17 +112,34 @@ describe("unlocks", () => {
     const base = afterSolar();
     const brick = tickUnlocks({ ...base, sunImpacts: 10 });
     expect(brick.progress.unlocked).toContain("brick");
-    const ember = tickUnlocks({ ...base, sunImpacts: 100 });
+    const ember = tickUnlocks({ ...base, sunImpacts: 40 });
     expect(ember.progress.unlocked).toContain("ember");
     expect(ember.progress.unlocked).toContain("brick");
     const snow = tickUnlocks({ ...base, moonSurviveSec: 30 });
     expect(snow.progress.unlocked).toContain("snowball");
+    const twins = tickUnlocks({ ...base, dualMoonSurviveSec: DUAL_MOON_SURVIVE_SEC });
+    expect(twins.progress.unlocked).toContain("twins");
+    const magma = tickUnlocks({ ...base, perihelionSkims: 1 });
+    expect(magma.progress.unlocked).toContain("magma");
+    const letter = tickUnlocks({ ...base, shareBalanced: true });
+    expect(letter.progress.unlocked).toContain("letter");
     const dice = tickUnlocks({ ...base, randomPlacementUsed: true });
     expect(dice.progress.unlocked).toContain("dice");
     const bubble = tickUnlocks({ ...base, solarPresetBalanced: true });
     expect(bubble.progress.unlocked).toContain("bubble");
     const sideslip = tickUnlocks({ ...base, twelveBodyBalances: 1 });
     expect(sideslip.progress.unlocked).toContain("sideslip");
+  });
+
+  it("grants morrow after calendar catch-up plus extra years", () => {
+    const withEarth = tickUnlocks(afterSolar(), { sessionYears: 2026, realYear: 2026 });
+    expect(withEarth.progress.unlocked).toContain("earth");
+    expect(withEarth.progress.unlocked).not.toContain("morrow");
+    const withMorrow = tickUnlocks(withEarth.progress, {
+      sessionYears: 2026 + MORROW_EXTRA_YEARS,
+      realYear: 2026,
+    });
+    expect(withMorrow.progress.unlocked).toContain("morrow");
   });
 
   it("ignores pre-gate counters for fantasy unlocks", () => {

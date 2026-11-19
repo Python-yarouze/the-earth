@@ -39,6 +39,10 @@ export type AppearanceId =
   | "crumbly"
   | "sideslip"
   | "relic"
+  | "twins"
+  | "magma"
+  | "morrow"
+  | "letter"
   | "destroyer";
 
 export interface Body {

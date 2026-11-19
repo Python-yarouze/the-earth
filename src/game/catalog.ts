@@ -38,7 +38,7 @@ export const CATALOG: readonly CatalogEntry[] = [
   { id: "asteroid", label: "小惑星", kind: "planet", mass: 0.008, size: 0.32, spin: 1.1, obliquity: 15, swatch: "#6a6058" },
   { id: "meteor", label: "隕石", kind: "meteor", mass: 0.04, size: 0.35, spin: 1.6, obliquity: 40, swatch: "#5a5048" },
   { id: "comet", label: "彗星", kind: "meteor", mass: 0.015, size: 0.4, spin: 0.9, obliquity: 50, swatch: "#a8c4d8" },
-  { id: "blackhole", label: "暗い点", kind: "planet", mass: 1500, size: 0.4, spin: 0.02, obliquity: 0, swatch: "#1a1018" },
+  { id: "blackhole", label: "暗い点", kind: "planet", mass: 200, size: 0.4, spin: 0.02, obliquity: 0, swatch: "#1a1018" },
   // Fantasy stones — unlock rewards, not part of the solar preset set.
   { id: "gaming", label: "ゲーミング", kind: "planet", mass: 0.4, size: 0.85, spin: 1.8, obliquity: 12, swatch: "#39ff14" },
   { id: "glass", label: "ガラス球", kind: "planet", mass: 1.2, size: 0.9, spin: 0.35, obliquity: 8, swatch: "#c8e8f8" },
@@ -61,6 +61,10 @@ export const CATALOG: readonly CatalogEntry[] = [
   { id: "crumbly", label: "ぼこぼこ", kind: "planet", mass: 1.1, size: 0.72, spin: 0.7, obliquity: 40, swatch: "#9a8a70" },
   { id: "sideslip", label: "よこすべり", kind: "planet", mass: 3.2, size: 0.9, spin: 0.45, obliquity: 78, swatch: "#70a090" },
   { id: "relic", label: "ピンポン", kind: "planet", mass: 6.5, size: 0.5, spin: 0.2, obliquity: 15, swatch: "#f07828" },
+  { id: "twins", label: "ふたご", kind: "planet", mass: 1.2, size: 0.4, spin: 0.45, obliquity: 18, swatch: "#b8b0a8" },
+  { id: "magma", label: "ようがん", kind: "planet", mass: 2.2, size: 0.7, spin: 0.9, obliquity: 22, swatch: "#ff6020" },
+  { id: "morrow", label: "あすの地球", kind: "planet", mass: EARTH_MASS, size: 0.55, spin: 0.55, obliquity: 23.4, swatch: "#4a8f9e" },
+  { id: "letter", label: "てがみ", kind: "planet", mass: 0.8, size: 0.75, spin: 0.2, obliquity: 5, swatch: "#e8dcc8" },
   { id: "destroyer", label: "破壊星", kind: "planet", mass: 12000, size: 5.0, spin: 0.04, obliquity: 0, swatch: "#303038" },
 ];
 
@@ -101,6 +105,10 @@ export const FANTASY_PLACEABLE_IDS: readonly AppearanceId[] = [
   "crumbly",
   "sideslip",
   "relic",
+  "twins",
+  "magma",
+  "morrow",
+  "letter",
 ];
 
 /** Palette stones the player can place. Mars is free; the rest unlock. */

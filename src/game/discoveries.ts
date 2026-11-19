@@ -15,6 +15,10 @@ export type DiscoveryId =
   | "blackhole-seen"
   | "bigbang-seen"
   | "caught-up-to-present"
+  | "dual-moons"
+  | "perihelion-skim"
+  | "share-returned"
+  | "morrow-seen"
   | "destroyer-seen";
 
 export interface DiscoveryDef {
@@ -112,6 +116,34 @@ export const DISCOVERIES: readonly DiscoveryDef[] = [
     ready: (p, ctx) => ctx !== undefined && p.unlocked.includes("earth"),
   },
   {
+    id: "dual-moons",
+    notice: "月がふたつ、そばに残った",
+    hint: "地球の近くに月をふたつ置いた先に",
+    flavor: "衛星が並ぶと、地球のまわりはにぎやかになる。",
+    ready: (p) => p.dualMoonSurviveSec >= 30,
+  },
+  {
+    id: "perihelion-skim",
+    notice: "太陽の熱をかすめて戻った",
+    hint: "太陽に近づきすぎて、まだ燃え尽きなかった先に",
+    flavor: "熱い縁をすり抜けた石の記憶。危うさが形になった。",
+    ready: (p) => p.perihelionSkims >= 1,
+  },
+  {
+    id: "share-returned",
+    notice: "届いた配置が落ち着いた",
+    hint: "共有の配置を開いて、安定させた先に",
+    flavor: "だれかの空を、自分の手で静かにした証。",
+    ready: (p) => p.shareBalanced,
+  },
+  {
+    id: "morrow-seen",
+    notice: "あすの地球に届いた",
+    hint: "現代に追いついたあとも、さらに年を重ねた先に",
+    flavor: "いまを過ぎた先にも、まだ地球はある。色だけが少し違う。",
+    ready: (p) => p.unlocked.includes("morrow"),
+  },
+  {
     id: "destroyer-seen",
     notice: "破壊星が現れた",
     hint: "二つの太陽が静かになった先に",
@@ -197,6 +229,14 @@ export function appearanceHint(id: AppearanceId): string {
       return "もっとたくさん並べた先に";
     case "relic":
       return "とても何度も太陽に触れた先に";
+    case "twins":
+      return "地球のそばに月をふたつ残した先に";
+    case "magma":
+      return "太陽の熱をかすめて戻った先に";
+    case "morrow":
+      return "現代に追いついたあとも、さらに年を重ねた先に";
+    case "letter":
+      return "共有の配置を開いて安定させた先に";
     default:
       return "まだ見ぬ惑星";
   }
@@ -271,6 +311,14 @@ export function appearanceFlavor(id: AppearanceId): string {
       return "大きく傾いてよこすべり。長い眺めの先の奇想。";
     case "relic":
       return "オレンジのピンポン玉。太陽に何度も落ちた記憶のかたち。";
+    case "twins":
+      return "置いた瞬間にふたつに分かれ、互いの中心を回りながら太陽を巡る連星。";
+    case "magma":
+      return "溶けたようがんの球。太陽の熱をかすめた記憶が、赤い光になって残る。";
+    case "morrow":
+      return "あすの地球。いまの地球に似ているが、海の色だけが少し遠い。";
+    case "letter":
+      return "折りたたまれたてがみ。届いた配置を静かにしたときの土産。";
     default:
       return "この惑星の気配は、まだ言葉にならない。";
   }

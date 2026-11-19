@@ -61,6 +61,10 @@ const DRAW: Record<AppearanceId, number> = {
   crumbly: 3.4,
   sideslip: 2.9,
   relic: 2.0,
+  twins: 2.0,
+  magma: 2.9,
+  morrow: 1.15,
+  letter: 3.2,
   destroyer: 0.55,
 };
 
@@ -84,6 +88,10 @@ const MIN_R: Partial<Record<AppearanceId, number>> = {
   puddle: 5.2,
   crumbly: 4.0,
   relic: 2.8,
+  twins: 2.1,
+  magma: 3.4,
+  morrow: 3.2,
+  letter: 3.8,
   destroyer: 90,
 };
 
@@ -645,7 +653,10 @@ export class BodyView {
       if (body.appearance === "thunder" && this.globe.material instanceof THREE.MeshStandardMaterial) {
         this.thunderMat = this.globe.material;
       }
-      if (body.appearance === "ember" && this.globe.material instanceof THREE.MeshStandardMaterial) {
+      if (
+        (body.appearance === "ember" || body.appearance === "magma") &&
+        this.globe.material instanceof THREE.MeshStandardMaterial
+      ) {
         this.emberMat = this.globe.material;
       }
       if (body.appearance === "discoball") {

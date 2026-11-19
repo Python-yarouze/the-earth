@@ -96,16 +96,18 @@ import {
   HEIGHT_MIN,
   isBlackHole,
   isEarthMoon,
+  isInSolarHeatShell,
   MAX_BODIES,
   resetBodyIds,
   resolveCollisions,
   step,
   stepFinale,
+  TWIN_ORBIT_R,
   type AppearanceId,
   type Body,
   type CollisionEvent,
 } from "./physics";
-import { clone, dist, length, sub, vec3 } from "./physics/vec3";
+import { add, clone, dist, length, normalize, scale, sub, vec3 } from "./physics/vec3";
 import { cancelCinema, createCinema, startCinema, tickCinema, type CinemaState } from "./render/cinema";
 import { World } from "./render/world";
 import { Hud, simTipText, splitTipLines, type HudEdges } from "./ui/hud";
@@ -150,6 +152,10 @@ export class Game {
   private tipsOpen = false;
   private displaySettings: DisplaySettings = loadDisplaySettings();
   private shareUrl: string | null = null;
+  /** True after opening a share URL until the next fresh sandbox reset. */
+  private loadedFromShare = false;
+  /** Body ids that have entered the solar heat shell this skim. */
+  private heatTouchedIds = new Set<number>();
   private balancedFor = 0;
   private watchSaveAcc = 0;
   private longStableNoted = false;
@@ -533,20 +539,37 @@ export class Game {
     const placingSun = pick.kind === "sun";
     const placingPlanet = pick.kind === "planet";
     const placingEarth = pick.kind === "earth";
+    const placingTwins = this.pickAppearance === "twins";
+    const slotsNeeded = placingTwins ? 2 : 1;
+    const liveCount = this.build.filter((b) => b.alive && !b.ephemeral).length;
     if (
       !p ||
       !this.stage.allowPlanets ||
       (!placingPlanet && !placingSun && !placingEarth) ||
       !isUnlocked(this.progress, this.pickAppearance) ||
-      (!placingSun && planetCount(this.build) >= this.planetCap()) ||
-      this.build.filter((b) => b.alive && !b.ephemeral).length >= this.bodyCap()
+      (!placingSun && planetCount(this.build) + slotsNeeded > this.planetCap()) ||
+      liveCount + slotsNeeded > this.bodyCap()
     ) {
       return;
     }
-    const planet = makePlanet(this.pickAppearance, p);
-    this.build.push(planet);
+    if (placingTwins) {
+      const sun = this.build.find((b) => b.alive && b.kind === "sun");
+      const fromSun = sun ? sub(p, sun.pos) : vec3(p.x, 0, p.z);
+      let along = normalize(vec3(-fromSun.z, 0, fromSun.x));
+      if (length(along) < 1e-6) {
+        along = vec3(0, 0, 1);
+      }
+      const half = TWIN_ORBIT_R * 0.5;
+      const a = makePlanet("twins", add(p, scale(along, half)));
+      const b = makePlanet("twins", add(p, scale(along, -half)));
+      this.build.push(a, b);
+      this.selectedId = a.id;
+    } else {
+      const planet = makePlanet(this.pickAppearance, p);
+      this.build.push(planet);
+      this.selectedId = planet.id;
+    }
     this.buildFromSolarPreset = false;
-    this.selectedId = planet.id;
     this.orbit();
     this.sound.click();
     this.refreshHud();
@@ -570,6 +593,8 @@ export class Game {
     this.copied = false;
     this.tipsOpen = false;
     this.shareUrl = null;
+    this.loadedFromShare = false;
+    this.heatTouchedIds.clear();
     this.tipBlTimer = 0;
     this.tipBlLines = [];
     this.usedSolarPreset = false;
@@ -606,6 +631,7 @@ export class Game {
     this.lastMood = this.stats.mood;
     this.acc = 0;
     this.visitors = createVisitorClock();
+    this.heatTouchedIds.clear();
     this.balancedFor = 0;
     this.longStableNoted = false;
     this.cinema = createCinema();
@@ -712,6 +738,34 @@ export class Game {
     return this.build.some((b) => b.alive && !b.ephemeral && Math.abs(b.pos.y) > 8);
   }
 
+  /** Count heat-shell entries that leave without burning (perihelion skim). */
+  private notePerihelionSkims(sun: Body): void {
+    for (const body of this.live) {
+      if (isInSolarHeatShell(body, sun)) {
+        this.heatTouchedIds.add(body.id);
+      }
+    }
+    let skimmed = 0;
+    for (const id of [...this.heatTouchedIds]) {
+      const body = this.live.find((b) => b.id === id);
+      if (!body || !body.alive) {
+        this.heatTouchedIds.delete(id);
+        continue;
+      }
+      if (!isInSolarHeatShell(body, sun)) {
+        this.heatTouchedIds.delete(id);
+        skimmed += 1;
+      }
+    }
+    if (skimmed > 0) {
+      this.progress = {
+        ...this.progress,
+        perihelionSkims: this.progress.perihelionSkims + skimmed,
+      };
+      this.applyUnlocks();
+    }
+  }
+
   private noteBalanced(): void {
     const twin = hasDuplicateAppearance(this.live);
     const bodies = extraBodyCount(this.live);
@@ -726,6 +780,9 @@ export class Game {
       patch.solarPresetBalanced = true;
     } else if (bodies >= TWELVE_BODY_THRESHOLD) {
       patch.twelveBodyBalances = this.progress.twelveBodyBalances + 1;
+    }
+    if (this.loadedFromShare && hasSolarComplete(this.progress)) {
+      patch.shareBalanced = true;
     }
     this.progress = { ...this.progress, ...patch };
     this.applyUnlocks();
@@ -964,6 +1021,8 @@ export class Game {
     resetBodyIds();
     this.stage = sandboxStage();
     this.build = bodies;
+    this.loadedFromShare = true;
+    this.heatTouchedIds.clear();
     this.orbit(this.build, true);
     const earth = this.build.find((b) => b.kind === "earth");
     this.earthStart = earth ? clone(earth.pos) : vec3(80, 0, 0);
@@ -1270,6 +1329,7 @@ export class Game {
         resetBodyIds();
         this.world.clearViews();
         this.build = solarSystemBodies();
+        this.loadedFromShare = false;
         this.usedSolarPreset = true;
         this.buildFromSolarPreset = true;
         this.selectedId = this.build.find((b) => b.kind === "earth")?.id ?? null;
@@ -1282,6 +1342,7 @@ export class Game {
         this.world.clearViews();
         this.world.trails.reset();
         this.build = randomSandboxBodies(this.progress.unlocked);
+        this.loadedFromShare = false;
         this.usedSolarPreset = false;
         this.buildFromSolarPreset = false;
         if (hasSolarComplete(this.progress)) {
@@ -1301,6 +1362,7 @@ export class Game {
         this.world.trails.reset();
         this.build = initialBodies(this.stage);
         this.orbit();
+        this.loadedFromShare = false;
         this.usedSolarPreset = false;
         this.buildFromSolarPreset = false;
         this.selectedId = this.build.find((b) => b.kind === "earth")?.id ?? null;
@@ -1665,12 +1727,23 @@ export class Game {
 
       const earth = this.live.find((b) => b.alive && b.kind === "earth");
       const sun = this.live.find((b) => b.alive && b.kind === "sun");
-      const moon = this.live.find((b) => b.alive && b.appearance === "moon");
-      if (earth && moon && sun && isEarthMoon(moon, earth, sun)) {
-        this.progress = {
-          ...this.progress,
-          moonSurviveSec: this.progress.moonSurviveSec + dt,
-        };
+      if (earth && sun) {
+        const boundMoons = this.live.filter(
+          (b) => b.alive && b.appearance === "moon" && isEarthMoon(b, earth, sun),
+        );
+        if (boundMoons.length >= 1) {
+          this.progress = {
+            ...this.progress,
+            moonSurviveSec: this.progress.moonSurviveSec + dt,
+          };
+        }
+        if (boundMoons.length >= 2) {
+          this.progress = {
+            ...this.progress,
+            dualMoonSurviveSec: this.progress.dualMoonSurviveSec + dt,
+          };
+        }
+        this.notePerihelionSkims(sun);
       }
 
       if (this.stats.mood === "collapsed") {

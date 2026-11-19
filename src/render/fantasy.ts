@@ -1537,10 +1537,219 @@ export function buildFantasyGlobe(
     globe.scale.set(1.55, 0.55, 0.85);
     return { globe };
   }
+  if (id === "twins") {
+    return buildTwins(r);
+  }
+  if (id === "magma") {
+    return buildMagma(r);
+  }
+  if (id === "morrow") {
+    return buildMorrow(r, textures);
+  }
+  if (id === "letter") {
+    return buildLetter(r);
+  }
 
   return {
     globe: new THREE.Mesh(new THREE.SphereGeometry(r, 32, 24), solid({ color: 0x888888 })),
   };
+}
+
+/** Two-tone lobe so twin spin / binary whirl is readable. */
+function twinsAlbedoMap(): THREE.CanvasTexture {
+  return canvasTex((ctx, s) => {
+    const g = ctx.createLinearGradient(0, 0, s, 0);
+    g.addColorStop(0, "#9a9288");
+    g.addColorStop(0.48, "#c8c0b6");
+    g.addColorStop(0.52, "#6a645c");
+    g.addColorStop(1, "#4a453e");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+    // Soft polar caps
+    for (const y of [s * 0.12, s * 0.88]) {
+      const cap = ctx.createRadialGradient(s * 0.5, y, 0, s * 0.5, y, s * 0.22);
+      cap.addColorStop(0, "rgba(235,228,218,0.85)");
+      cap.addColorStop(1, "rgba(235,228,218,0)");
+      ctx.fillStyle = cap;
+      ctx.fillRect(0, y - s * 0.22, s, s * 0.44);
+    }
+    // Seam stripe between the two tones
+    ctx.fillStyle = "rgba(30,28,24,0.55)";
+    ctx.fillRect(s * 0.47, 0, s * 0.06, s);
+    // Speckle
+    for (let i = 0; i < 180; i++) {
+      const x = Math.random() * s;
+      const y = Math.random() * s;
+      ctx.fillStyle = `rgba(255,255,255,${0.04 + Math.random() * 0.08})`;
+      ctx.fillRect(x, y, 1.5, 1.5);
+    }
+  }, 512);
+}
+
+function buildTwins(r: number): FantasyBuild {
+  return {
+    globe: new THREE.Mesh(
+      new THREE.SphereGeometry(r, 40, 28),
+      solid({
+        map: twinsAlbedoMap(),
+        color: 0xffffff,
+        roughness: 0.82,
+        metalness: 0.06,
+      }),
+    ),
+  };
+}
+
+/** Dark basalt with cooled crust — albedo for magma. */
+function magmaAlbedoMap(): THREE.CanvasTexture {
+  return canvasTex((ctx, s) => {
+    ctx.fillStyle = "#1a0c08";
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 60; i++) {
+      const x = Math.random() * s;
+      const y = Math.random() * s;
+      const rad = s * (0.05 + Math.random() * 0.12);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+      const v = 28 + Math.floor(Math.random() * 36);
+      g.addColorStop(0, `rgba(${v + 20},${v * 0.45},${v * 0.25},0.75)`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Cooled plates
+    ctx.fillStyle = "rgba(50,28,18,0.55)";
+    for (let i = 0; i < 24; i++) {
+      ctx.beginPath();
+      ctx.ellipse(
+        Math.random() * s,
+        Math.random() * s,
+        s * (0.04 + Math.random() * 0.08),
+        s * (0.03 + Math.random() * 0.06),
+        Math.random() * Math.PI,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+  }, 512);
+}
+
+/** Glowing lava rivers for emissiveMap — black ground, bright veins. */
+function magmaEmissiveMap(): THREE.CanvasTexture {
+  return canvasTex((ctx, s) => {
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, s, s);
+    const vein = (x0: number, y0: number, segs: number, spread: number) => {
+      let x = x0;
+      let y = y0;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let i = 0; i < segs; i++) {
+        x += (Math.random() - 0.5) * spread;
+        y += s / segs;
+        ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = "rgba(255,220,120,0.95)";
+      ctx.lineWidth = s * 0.018;
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255,90,20,0.75)";
+      ctx.lineWidth = s * 0.04;
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(180,30,0,0.45)";
+      ctx.lineWidth = s * 0.07;
+      ctx.stroke();
+    };
+    vein(s * 0.2, s * 0.05, 12, s * 0.14);
+    vein(s * 0.55, s * 0.0, 11, s * 0.12);
+    vein(s * 0.78, s * 0.08, 10, s * 0.1);
+    vein(s * 0.35, s * 0.4, 8, s * 0.11);
+    // Hot pools
+    for (let i = 0; i < 14; i++) {
+      const x = Math.random() * s;
+      const y = Math.random() * s;
+      const rad = s * (0.03 + Math.random() * 0.05);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+      g.addColorStop(0, "rgba(255,240,160,0.95)");
+      g.addColorStop(0.4, "rgba(255,120,30,0.8)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }, 512);
+}
+
+function buildMagma(r: number): FantasyBuild {
+  const albedo = magmaAlbedoMap();
+  const glow = magmaEmissiveMap();
+  const softTex = softGlowTexture();
+  const globe = new THREE.Mesh(
+    new THREE.SphereGeometry(r, 48, 36),
+    solid({
+      map: albedo,
+      color: 0xffffff,
+      roughness: 0.72,
+      metalness: 0.08,
+      emissiveMap: glow,
+      emissive: 0xffffff,
+      emissiveIntensity: 1.15,
+    }),
+  );
+
+  // Soft heat haze only — keep the crust readable (no huge white flame sprites).
+  const emberAura = new THREE.Group();
+  emberAura.name = "emberAura";
+  const halo = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: softTex,
+      color: 0xff5010,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  halo.scale.set(r * 2.15, r * 2.15, 1);
+  halo.userData.ember = { kind: "halo", baseOp: 0.28, baseSx: r * 2.15, baseSy: r * 2.15 };
+  emberAura.add(halo);
+
+  return { globe, emberAura };
+}
+
+function buildMorrow(r: number, textures: FantasyTextures): FantasyBuild {
+  const map = textures.mars;
+  const globe = new THREE.Mesh(
+    new THREE.SphereGeometry(r, 48, 36),
+    solid({
+      map,
+      color: 0x7ec8d8,
+      roughness: 0.55,
+      metalness: 0.08,
+      emissive: 0x103040,
+      emissiveIntensity: 0.18,
+    }),
+  );
+  return { globe };
+}
+
+function buildLetter(r: number): FantasyBuild {
+  const paper = solid({ color: 0xe8dcc8, roughness: 0.92, metalness: 0.02 });
+  const globe = new THREE.Mesh(new THREE.BoxGeometry(r * 1.7, r * 1.15, r * 0.12), paper);
+  const fold = new THREE.Mesh(
+    new THREE.BoxGeometry(r * 1.7, r * 0.55, r * 0.04),
+    solid({ color: 0xd8ccb4, roughness: 0.9 }),
+  );
+  fold.position.set(0, r * 0.35, r * 0.1);
+  fold.rotation.x = -0.35;
+  const seal = new THREE.Mesh(
+    new THREE.CircleGeometry(r * 0.18, 16),
+    solid({ color: 0xb04040, roughness: 0.55, metalness: 0.2 }),
+  );
+  seal.position.set(0, 0, r * 0.1);
+  return { globe, adornments: [fold, seal] };
 }
 
 /** Drive clock hands from wall-clock time (radians around local Z). */

@@ -167,6 +167,27 @@ describe("share", () => {
     expect(loaded!.some((b) => b.appearance === "discoball")).toBe(true);
   });
 
+  it("round-trips new fantasy stones in the share payload", () => {
+    resetBodyIds();
+    const bodies = [
+      makeCatalogBody("sun", vec3(0, 0, 0)),
+      makeCatalogBody("earth", vec3(80, 0, 0)),
+      makeCatalogBody("twins", vec3(100, 0, 0)),
+      makeCatalogBody("magma", vec3(110, 0, 0)),
+      makeCatalogBody("morrow", vec3(120, 0, 0)),
+      makeCatalogBody("letter", vec3(130, 0, 0)),
+    ];
+    const loaded = decodeShare(encodeShare(bodies));
+    expect(loaded!.map((b) => b.appearance).sort()).toEqual([
+      "earth",
+      "letter",
+      "magma",
+      "morrow",
+      "sun",
+      "twins",
+    ]);
+  });
+
   it("preservePositions keeps a custom moon offset", () => {
     resetBodyIds();
     const bodies = [

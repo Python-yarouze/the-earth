@@ -10,14 +10,20 @@ const KEY = "the-earth-unlocks";
 
 export type ExtraUnlock = "solarsystem" | "extraSlots" | "zen" | "chime" | "chimeLoop";
 
-/** Cumulative watch time required before the sun stone unlocks. */
-export const SUN_WATCH_SEC = 14400;
+/** Post-solar watch time required before the sun stone unlocks (30 min). */
+export const SUN_WATCH_SEC = 1800;
 
 /** Long stable (60s) episodes required for sun unlock. */
-export const SUN_LONG_STABLES = 3;
+export const SUN_LONG_STABLES = 1;
 
 /** Manual body count for twelveBodyBalances / sideslip. */
 export const TWELVE_BODY_THRESHOLD = 12;
+
+/** Two bound moons near Earth for this long unlocks twins. */
+export const DUAL_MOON_SURVIVE_SEC = 30;
+
+/** Extra post-gate years after the calendar-year Earth unlock for morrow. */
+export const MORROW_EXTRA_YEARS = 500;
 
 export interface ExtraDef {
   id: ExtraUnlock;
@@ -106,6 +112,10 @@ export interface Progress {
   sunImpacts: number;
   maxMergedMass: number;
   moonSurviveSec: number;
+  /** Seconds with two+ moons bound to Earth at once. */
+  dualMoonSurviveSec: number;
+  /** Bodies that entered the solar heat shell and left without burning. */
+  perihelionSkims: number;
   cometSeen: number;
   swarmSeen: number;
   flareSeen: number;
@@ -118,6 +128,8 @@ export interface Progress {
   chimesPlayed: number;
   povCameraUsed: boolean;
   shareUsed: boolean;
+  /** Balanced a system that was opened from a share URL (post-gate). */
+  shareBalanced: boolean;
   randomPlacementUsed: boolean;
   solarPresetBalanced: boolean;
   twelveBodyBalances: number;
@@ -133,6 +145,8 @@ export interface PostSolarBaselines {
   sessionYears: number;
   sunImpacts: number;
   moonSurviveSec: number;
+  dualMoonSurviveSec: number;
+  perihelionSkims: number;
   shipsSeen: number;
   shatters: number;
   twinBalances: number;
@@ -169,6 +183,8 @@ export function defaultProgress(): Progress {
     sunImpacts: 0,
     maxMergedMass: 0,
     moonSurviveSec: 0,
+    dualMoonSurviveSec: 0,
+    perihelionSkims: 0,
     cometSeen: 0,
     swarmSeen: 0,
     flareSeen: 0,
@@ -181,6 +197,7 @@ export function defaultProgress(): Progress {
     chimesPlayed: 0,
     povCameraUsed: false,
     shareUsed: false,
+    shareBalanced: false,
     randomPlacementUsed: false,
     solarPresetBalanced: false,
     twelveBodyBalances: 0,
@@ -197,6 +214,8 @@ function zeroPostSolarBaselines(): PostSolarBaselines {
     sessionYears: 0,
     sunImpacts: 0,
     moonSurviveSec: 0,
+    dualMoonSurviveSec: 0,
+    perihelionSkims: 0,
     shipsSeen: 0,
     shatters: 0,
     twinBalances: 0,
@@ -236,6 +255,8 @@ export function capturePostSolarBaselines(progress: Progress, ctx: UnlockContext
     sessionYears: ctx.sessionYears,
     sunImpacts: progress.sunImpacts,
     moonSurviveSec: progress.moonSurviveSec,
+    dualMoonSurviveSec: progress.dualMoonSurviveSec,
+    perihelionSkims: progress.perihelionSkims,
     shipsSeen: progress.shipsSeen,
     shatters: progress.shatters,
     twinBalances: progress.twinBalances,
@@ -249,6 +270,7 @@ export function capturePostSolarBaselines(progress: Progress, ctx: UnlockContext
     postSolarBaselines: baselines,
     povCameraUsed: false,
     shareUsed: false,
+    shareBalanced: false,
     randomPlacementUsed: false,
     solarPresetBalanced: false,
     watchedAfterCollapsePostSolar: false,
@@ -262,7 +284,7 @@ function postSolarCount(progress: Progress, key: PostSolarCounterKey): number {
   if (!hasSolarComplete(progress)) {
     return 0;
   }
-  const baselines = progress.postSolarBaselines ?? zeroPostSolarBaselines();
+  const baselines = { ...zeroPostSolarBaselines(), ...(progress.postSolarBaselines ?? {}) };
   return Math.max(0, progress[key] - baselines[key]);
 }
 
@@ -294,8 +316,17 @@ export function loadProgress(): Progress {
       fourBodyBalances?: number;
       eightBodyBalances?: number;
     };
+    const migratedUnlocked = (parsed.unlocked ?? ["mars"]).map((id) => {
+      if (id === "twinmoon") {
+        return "twins";
+      }
+      if (id === "grazer") {
+        return "magma";
+      }
+      return id;
+    });
     const unlocked = uniqueIds(
-      (parsed.unlocked ?? ["mars"]).filter((id): id is AppearanceId =>
+      migratedUnlocked.filter((id): id is AppearanceId =>
         UNLOCKABLE_IDS.includes(id as AppearanceId),
       ),
     );
@@ -328,6 +359,8 @@ export function loadProgress(): Progress {
       sunImpacts: Number(parsed.sunImpacts) || 0,
       maxMergedMass: Number(parsed.maxMergedMass) || 0,
       moonSurviveSec: Number(parsed.moonSurviveSec) || 0,
+      dualMoonSurviveSec: Number(parsed.dualMoonSurviveSec) || 0,
+      perihelionSkims: Number(parsed.perihelionSkims) || 0,
       cometSeen: Number(parsed.cometSeen) || 0,
       swarmSeen: Number(parsed.swarmSeen) || 0,
       flareSeen: Number(parsed.flareSeen) || 0,
@@ -340,6 +373,7 @@ export function loadProgress(): Progress {
       chimesPlayed: Number(parsed.chimesPlayed) || 0,
       povCameraUsed: Boolean(parsed.povCameraUsed),
       shareUsed: Boolean(parsed.shareUsed),
+      shareBalanced: Boolean(parsed.shareBalanced),
       randomPlacementUsed: Boolean(parsed.randomPlacementUsed),
       solarPresetBalanced: Boolean(parsed.solarPresetBalanced),
       twelveBodyBalances,
@@ -395,9 +429,12 @@ export function unlockAllProgress(): Progress {
     chimesPlayed: CHIME_LOOP_THRESHOLD,
     povCameraUsed: true,
     shareUsed: true,
+    shareBalanced: true,
     randomPlacementUsed: true,
     solarPresetBalanced: true,
     twelveBodyBalances: TWELVE_BODY_THRESHOLD,
+    dualMoonSurviveSec: DUAL_MOON_SURVIVE_SEC,
+    perihelionSkims: 1,
     watchedAfterCollapsePostSolar: true,
     blackHoleSeenPostSolar: true,
   };
@@ -503,6 +540,8 @@ export function tickUnlocks(
   const years = postSolarYears(next, ctx);
   const impacts = postSolarCount(next, "sunImpacts");
   const moonSec = postSolarCount(next, "moonSurviveSec");
+  const dualMoonSec = postSolarCount(next, "dualMoonSurviveSec");
+  const skims = postSolarCount(next, "perihelionSkims");
   const ships = postSolarCount(next, "shipsSeen");
   const shatters = postSolarCount(next, "shatters");
   const twins = postSolarCount(next, "twinBalances");
@@ -532,16 +571,22 @@ export function tickUnlocks(
   if (impacts >= 20) {
     next = grantFantasy(next, "thunder", notices, grantedAppearances);
   }
-  if (impacts >= 50) {
+  if (impacts >= 25) {
     next = grantFantasy(next, "relic", notices, grantedAppearances);
   }
-  if (impacts >= 100) {
+  if (impacts >= 40) {
     next = grantFantasy(next, "ember", notices, grantedAppearances);
   }
 
   // Visitor / collapse fantasy (post-gate only).
   if (moonSec >= 30) {
     next = grantFantasy(next, "snowball", notices, grantedAppearances);
+  }
+  if (dualMoonSec >= DUAL_MOON_SURVIVE_SEC) {
+    next = grantFantasy(next, "twins", notices, grantedAppearances);
+  }
+  if (skims >= 1) {
+    next = grantFantasy(next, "magma", notices, grantedAppearances);
   }
   if (next.watchedAfterCollapsePostSolar || next.blackHoleSeenPostSolar) {
     next = grantFantasy(next, "voidseed", notices, grantedAppearances);
@@ -566,6 +611,9 @@ export function tickUnlocks(
   if (next.shareUsed) {
     next = grantFantasy(next, "discoball", notices, grantedAppearances);
   }
+  if (next.shareBalanced) {
+    next = grantFantasy(next, "letter", notices, grantedAppearances);
+  }
   if (next.randomPlacementUsed) {
     next = grantFantasy(next, "dice", notices, grantedAppearances);
   }
@@ -585,6 +633,10 @@ export function tickUnlocks(
   // Earth — post-gate session years reach real calendar year.
   if (years >= ctx.realYear) {
     next = grantFantasy(next, "earth", notices, grantedAppearances);
+  }
+  // Morrow — keep watching past the calendar catch-up.
+  if (years >= ctx.realYear + MORROW_EXTRA_YEARS && next.unlocked.includes("earth")) {
+    next = grantFantasy(next, "morrow", notices, grantedAppearances);
   }
 
   // Solar preset extra (not the sun stone).

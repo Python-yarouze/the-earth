@@ -36,6 +36,10 @@ const CODE: Record<string, AppearanceId> = {
   Q: "crumbly",
   i: "sideslip",
   R: "relic",
+  A: "twins",
+  c: "magma",
+  N: "morrow",
+  P: "letter",
 };
 
 const FROM_ID: Partial<Record<AppearanceId, string>> = {
@@ -72,6 +76,10 @@ const FROM_ID: Partial<Record<AppearanceId, string>> = {
   crumbly: "Q",
   sideslip: "i",
   relic: "R",
+  twins: "A",
+  magma: "c",
+  morrow: "N",
+  letter: "P",
 };
 
 function round1(n: number): number {
