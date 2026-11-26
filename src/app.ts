@@ -9,7 +9,7 @@ import {
   saveDisplaySettings,
   type DisplaySettings,
 } from "./game/displaySettings";
-import { catalogEntry, catalogLabel } from "./game/catalog";
+import { catalogEntry, catalogLabel, UNLOCKABLE_IDS } from "./game/catalog";
 import { createStats, earthOf, evaluateFrame, sunOf, tickFinaleYears, type EarthStats } from "./game/evaluation";
 import {
   applyDestroyerGravity,
@@ -109,6 +109,7 @@ import {
 } from "./physics";
 import { add, clone, dist, length, normalize, scale, sub, vec3 } from "./physics/vec3";
 import { cancelCinema, createCinema, startCinema, tickCinema, type CinemaState } from "./render/cinema";
+import { ensureCatalogThumbs, getCatalogThumb } from "./render/catalogThumbs";
 import { World } from "./render/world";
 import { Hud, simTipText, splitTipLines, type HudEdges } from "./ui/hud";
 
@@ -226,6 +227,7 @@ export class Game {
         }
       });
     }
+    this.warmCatalogThumbs();
     this.loop = this.loop.bind(this);
     requestAnimationFrame(this.loop);
   }
@@ -233,6 +235,17 @@ export class Game {
   private selected(): Body | null {
     const list = this.phase === "simulate" || this.phase === "watch" ? this.live : this.build;
     return list.find((b) => b.id === this.selectedId && b.alive) ?? null;
+  }
+
+  private catalogThumbMap(): Map<string, string> | undefined {
+    const map = new Map<string, string>();
+    for (const id of UNLOCKABLE_IDS) {
+      const url = getCatalogThumb(id);
+      if (url) {
+        map.set(id, url);
+      }
+    }
+    return map.size > 0 ? map : undefined;
   }
 
   private refreshHud(): void {
@@ -257,6 +270,15 @@ export class Game {
       finaleReplay: this.finaleIsReplay,
       desktop: isDesktopApp(),
       wallpaperActive: this.wallpaperActive,
+      catalogThumbs: this.phase === "unlocks" ? this.catalogThumbMap() : undefined,
+    });
+  }
+
+  private warmCatalogThumbs(): void {
+    void ensureCatalogThumbs(this.world.textures).then(() => {
+      if (this.phase === "unlocks") {
+        this.refreshHud();
+      }
     });
   }
 
@@ -1289,6 +1311,11 @@ export class Game {
         this.phase = "unlocks";
         this.refreshHud();
         this.sound.click();
+        void ensureCatalogThumbs(this.world.textures).then(() => {
+          if (this.phase === "unlocks") {
+            this.refreshHud();
+          }
+        });
       } else if (act === "back-build" && this.phase === "unlocks") {
         this.resetHudEdges();
         this.world.trails.reset();

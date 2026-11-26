@@ -442,22 +442,46 @@ function buildDice(r: number): FantasyBuild {
     new THREE.BoxGeometry(side, side, side),
     solid({ color: 0xf4eee2, roughness: 0.7, flatShading: true }),
   );
-  const pipMat = solid({ color: 0x1a1410, roughness: 0.9 });
-  const pipR = side * 0.07;
+  // Basic + toneMapped:false — ACES otherwise turns black→gray and red→muddy pink.
+  const blackPip = new THREE.MeshBasicMaterial({ color: 0x050403, toneMapped: false });
+  const redPip = new THREE.MeshBasicMaterial({ color: 0xff1a22, toneMapped: false });
+  const wellMat = new THREE.MeshBasicMaterial({ color: 0x2a221c, toneMapped: false });
+  const pipR = side * 0.078;
+  const wellR = pipR * 1.18;
+  const depth = side * 0.05;
   const d = h * 0.42;
-  const faces: Array<{ n: number; place: (u: number, v: number) => THREE.Vector3 }> = [
-    { n: 1, place: (u, v) => new THREE.Vector3(u, h + pipR * 0.2, v) },
-    { n: 6, place: (u, v) => new THREE.Vector3(u, -h - pipR * 0.2, v) },
-    { n: 2, place: (u, v) => new THREE.Vector3(u, v, h + pipR * 0.2) },
-    { n: 5, place: (u, v) => new THREE.Vector3(u, v, -h - pipR * 0.2) },
-    { n: 3, place: (u, v) => new THREE.Vector3(h + pipR * 0.2, v, u) },
-    { n: 4, place: (u, v) => new THREE.Vector3(-h - pipR * 0.2, v, u) },
+  /** Each face: pip count, outward normal, and (u,v) → point on the face plane. */
+  const faces: Array<{
+    n: number;
+    normal: THREE.Vector3;
+    at: (u: number, v: number) => THREE.Vector3;
+  }> = [
+    { n: 1, normal: new THREE.Vector3(0, 1, 0), at: (u, v) => new THREE.Vector3(u, h, v) },
+    { n: 6, normal: new THREE.Vector3(0, -1, 0), at: (u, v) => new THREE.Vector3(u, -h, v) },
+    { n: 2, normal: new THREE.Vector3(0, 0, 1), at: (u, v) => new THREE.Vector3(u, v, h) },
+    { n: 5, normal: new THREE.Vector3(0, 0, -1), at: (u, v) => new THREE.Vector3(u, v, -h) },
+    { n: 3, normal: new THREE.Vector3(1, 0, 0), at: (u, v) => new THREE.Vector3(h, v, u) },
+    { n: 4, normal: new THREE.Vector3(-1, 0, 0), at: (u, v) => new THREE.Vector3(-h, v, u) },
   ];
   const adornments: THREE.Object3D[] = [];
   for (const face of faces) {
+    const pipMat = face.n === 1 ? redPip : blackPip;
     for (const [u, v] of pipLayout(face.n, d)) {
-      const pip = new THREE.Mesh(new THREE.SphereGeometry(pipR, 8, 6), pipMat);
-      pip.position.copy(face.place(u, v));
+      const onFace = face.at(u, v);
+      // Shallow dark well, then a saturated pip disc at the bottom.
+      const well = new THREE.Mesh(
+        new THREE.CylinderGeometry(wellR, wellR, depth, 16),
+        wellMat,
+      );
+      well.position.copy(onFace).addScaledVector(face.normal, -depth * 0.48);
+      well.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), face.normal);
+      adornments.push(well);
+      const pip = new THREE.Mesh(
+        new THREE.CylinderGeometry(pipR, pipR, depth * 0.5, 16),
+        pipMat,
+      );
+      pip.position.copy(onFace).addScaledVector(face.normal, -depth * 0.7);
+      pip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), face.normal);
       adornments.push(pip);
     }
   }
@@ -1092,10 +1116,18 @@ function buildClock(r: number): FantasyBuild {
   const thickness = r * 0.2;
   const geo = new THREE.CylinderGeometry(r, r, thickness, 48);
   geo.rotateX(Math.PI / 2);
+  // Case only — face is a separate disc so UV / hand alignment stay correct.
   const globe = new THREE.Mesh(
     geo,
-    solid({ map: clockFaceMap(), color: 0xffffff, roughness: 0.55, metalness: 0.08 }),
+    solid({ color: 0xe8dcc0, roughness: 0.55, metalness: 0.08 }),
   );
+  const faceZ = thickness * 0.52;
+  const face = new THREE.Mesh(
+    new THREE.CircleGeometry(r * 0.92, 64),
+    solid({ map: clockFaceMap(), color: 0xffffff, roughness: 0.55, metalness: 0.06 }),
+  );
+  face.position.z = faceZ;
+
   const rim = new THREE.Mesh(
     new THREE.TorusGeometry(r * 0.98, r * 0.06, 8, 48),
     solid({ color: 0x8a7050, roughness: 0.45, metalness: 0.35 }),
@@ -1104,23 +1136,25 @@ function buildClock(r: number): FantasyBuild {
 
   const handMat = solid({ color: 0x2a2018, roughness: 0.55, metalness: 0.15 });
   const secondMat = solid({ color: 0xb04030, roughness: 0.5 });
+  const handZ = faceZ + r * 0.04;
   const makeHand = (len: number, width: number, mat: THREE.Material) => {
+    // Default points to local +Y (= 12 on the face disc).
     const hand = new THREE.Mesh(new THREE.BoxGeometry(width, len, width * 0.35), mat);
     hand.position.y = len * 0.42;
     const pivot = new THREE.Group();
     pivot.add(hand);
-    pivot.position.z = thickness * 0.55;
+    pivot.position.z = handZ;
     return pivot;
   };
   const hour = makeHand(r * 0.42, r * 0.07, handMat);
   const minute = makeHand(r * 0.62, r * 0.05, handMat);
   const second = makeHand(r * 0.72, r * 0.025, secondMat);
   const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 0.06, 10, 8), handMat);
-  cap.position.z = thickness * 0.55;
+  cap.position.z = handZ;
 
   return {
     globe,
-    adornments: [rim, hour, minute, second, cap],
+    adornments: [face, rim, hour, minute, second, cap],
     clockHands: { hour, minute, second },
   };
 }
@@ -1166,9 +1200,9 @@ function buildTakoyaki(r: number): FantasyBuild {
     new THREE.CylinderGeometry(r * 0.028, r * 0.038, r * 1.15, 6),
     solid({ color: 0xe8d8b0, roughness: 0.8, metalness: 0.02 }),
   );
-  stick.position.set(r * 0.12, r * 0.92, r * 0.05);
-  stick.rotation.z = -0.22;
-  stick.rotation.x = 0.12;
+  stick.position.set(r * 0.18, r * 0.72, r * 0.12);
+  stick.rotation.z = -0.55;
+  stick.rotation.x = 0.35;
   const tip = new THREE.Mesh(
     new THREE.ConeGeometry(r * 0.04, r * 0.12, 6),
     solid({ color: 0xd0c090, roughness: 0.75 }),
@@ -1389,7 +1423,6 @@ function buildDrowsy(r: number): FantasyBuild {
   };
   adornments.push(makeLid(-r * 0.28));
   adornments.push(makeLid(r * 0.28));
-  // Soft cheek blush — tiny spheres, not sprites
   const blushMat = solid({
     color: 0x5a4060,
     roughness: 1,
@@ -1752,7 +1785,11 @@ function buildLetter(r: number): FantasyBuild {
   return { globe, adornments: [fold, seal] };
 }
 
-/** Drive clock hands from wall-clock time (radians around local Z). */
+/**
+ * Drive clock hands from the browser's local wall clock (`Date`).
+ * Uses the environment timezone (Japan → JST when the OS/browser is set to Japan).
+ * Positive Z faces the viewer; negative rotation.z is clockwise on the dial.
+ */
 export function syncClockHands(hands: ClockHands): void {
   const now = new Date();
   const s = now.getSeconds() + now.getMilliseconds() / 1000;

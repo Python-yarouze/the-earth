@@ -283,9 +283,10 @@ function unlockCard(opts: {
   hint: string;
   flavor: string;
   swatch?: string;
+  thumbUrl?: string;
   icon?: string;
 }): string {
-  const { open, name, hint, flavor, swatch, icon } = opts;
+  const { open, name, hint, flavor, swatch, thumbUrl, icon } = opts;
   const orbClass = open
     ? swatch
       ? `orb swatch ${swatch}`
@@ -293,12 +294,16 @@ function unlockCard(opts: {
     : swatch
       ? "orb swatch locked"
       : `orb icon locked ${icon ?? "find"}`;
+  const visual =
+    thumbUrl !== undefined
+      ? `<img class="orb thumb${open ? "" : " locked"}" src="${thumbUrl}" alt="" width="192" height="192" decoding="async" />`
+      : `<i class="${orbClass}"></i>`;
   const title = open ? name : "？";
   const blurb = open ? flavor : hint;
   const blurbClass = open ? "blurb flavor" : "blurb hint";
   return `<article class="unlock-card ${open ? "open" : "locked"}"${open ? "" : ` title="${hint}"`}>
     <div class="unlock-visual" aria-hidden="true">
-      <i class="${orbClass}"></i>
+      ${visual}
     </div>
     <div class="unlock-body">
       <h3 class="name">${title}</h3>
@@ -427,6 +432,8 @@ export class Hud {
     finaleReplay?: boolean;
     desktop?: boolean;
     wallpaperActive?: boolean;
+    /** In-world BodyView snapshots for encyclopedia planet cards. */
+    catalogThumbs?: ReadonlyMap<string, string>;
   }): void {
     const {
       phase,
@@ -447,6 +454,7 @@ export class Hud {
       hudEdges = { top: false, bottom: false, left: false },
       debugResetPrompt = false,
       finaleReplay = false,
+      catalogThumbs,
       desktop = false,
       wallpaperActive = false,
     } = opts;
@@ -492,6 +500,7 @@ export class Hud {
           hint: appearanceHint(id),
           flavor: appearanceFlavor(id),
           swatch: id,
+          thumbUrl: catalogThumbs?.get(id),
         }),
       ).join("");
       const extras = EXTRA_DEFS.map((e) =>

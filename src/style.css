@@ -1039,6 +1039,20 @@ h2 {
     0 10px 24px rgba(0, 0, 0, 0.35);
 }
 
+.unlock-visual .orb.thumb {
+  width: 78%;
+  max-width: 118px;
+  border-radius: 22%;
+  object-fit: contain;
+  background: transparent;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+}
+
+.unlock-visual .orb.thumb.locked {
+  filter: grayscale(0.92) brightness(0.55) contrast(0.9);
+  opacity: 0.85;
+}
+
 .unlock-visual .orb.swatch.saturn {
   position: relative;
 }

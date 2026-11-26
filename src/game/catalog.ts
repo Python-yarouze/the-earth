@@ -55,7 +55,7 @@ export const CATALOG: readonly CatalogEntry[] = [
   { id: "voidseed", label: "くろつぶ", kind: "planet", mass: 35, size: 0.28, spin: 0.05, obliquity: 0, swatch: "#1a1420" },
   { id: "sparkle", label: "ぴかぴか", kind: "planet", mass: 0.35, size: 0.7, spin: 1.6, obliquity: 20, swatch: "#ffe8a0" },
   { id: "drowsy", label: "ねむい", kind: "planet", mass: 8, size: 1.05, spin: 0.02, obliquity: 4, swatch: "#3a4050" },
-  { id: "takoyaki", label: "たこやき", kind: "planet", mass: 28, size: 0.7, spin: 0.15, obliquity: 8, swatch: "#6b2e18" },
+  { id: "takoyaki", label: "たこやき", kind: "planet", mass: 28, size: 0.7, spin: 0.15, obliquity: 45, swatch: "#6b2e18" },
   { id: "puddle", label: "みずたまり", kind: "planet", mass: 0.55, size: 1.0, spin: 0.28, obliquity: 6, swatch: "#5a9ec8" },
   { id: "thunder", label: "かみなり", kind: "planet", mass: 2.2, size: 0.8, spin: 1.1, obliquity: 30, swatch: "#c8b0ff" },
   { id: "crumbly", label: "ぼこぼこ", kind: "planet", mass: 1.1, size: 0.72, spin: 0.7, obliquity: 40, swatch: "#9a8a70" },

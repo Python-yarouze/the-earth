@@ -1,4 +1,15 @@
-export { type Body, type AppearanceId, type BodyKind, applyRadius, cloneBodies, cloneBody, createBody, radiusFromMass, resetBodyIds } from "./body";
+export {
+  type Body,
+  type AppearanceId,
+  type BodyKind,
+  applyRadius,
+  cloneBodies,
+  cloneBody,
+  createBody,
+  radiusFromMass,
+  resetBodyIds,
+  withFrozenBodyIds,
+} from "./body";
 export {
   DESTROY_SPEED,
   DT,

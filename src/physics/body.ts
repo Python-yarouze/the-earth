@@ -79,6 +79,16 @@ export function resetBodyIds(): void {
   nextId = 1;
 }
 
+/** Run work that creates throwaway bodies without advancing the live id counter. */
+export function withFrozenBodyIds<T>(fn: () => T): T {
+  const saved = nextId;
+  try {
+    return fn();
+  } finally {
+    nextId = saved;
+  }
+}
+
 export function radiusFromMass(mass: number): number {
   const safe = Math.max(mass, 0.05);
   return RADIUS_REF * Math.cbrt(safe / RADIUS_MASS_REF);
