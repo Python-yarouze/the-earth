@@ -1,7 +1,7 @@
 {
   "name": "the-earth",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.1",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -11,7 +11,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "desktop": "npm run build && electron .",
-    "desktop:build": "npm run build && electron-builder --win"
+    "desktop:build": "npm run build && electron-builder --win",
+    "itch": "npm run build && node scripts/pack-itch.mjs html",
+    "itch:win": "npm run desktop:build && node scripts/pack-itch.mjs win",
+    "itch:all": "npm run itch && npm run itch:win"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "^5.2.8",

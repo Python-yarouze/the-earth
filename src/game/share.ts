@@ -136,16 +136,27 @@ export function buildShareUrl(bodies: readonly Body[], origin: string, pathname:
   return `${base}${join}s=${payload}`;
 }
 
-/** Public Web URL used when the app is not running on GitHub Pages (Electron, file:, localhost). */
+/** Public Web URL used when the app is not running on GitHub Pages (Electron, file:, localhost, itch.io). */
 export const PUBLIC_SHARE_ORIGIN = "https://python-yarouze.github.io";
 export const PUBLIC_SHARE_PATH = "/the-earth/";
+
+/** itch.io serves HTML5 games in a cross-origin iframe and does not forward page query strings. */
+export function isItchHost(hostname: string): boolean {
+  return (
+    hostname === "itch.zone" ||
+    hostname.endsWith(".itch.zone") ||
+    hostname === "itch.io" ||
+    hostname.endsWith(".itch.io") ||
+    hostname.endsWith(".hwcdn.net")
+  );
+}
 
 export function resolveShareBase(
   loc: Pick<Location, "protocol" | "hostname" | "origin" | "pathname"> = window.location,
 ): { origin: string; pathname: string } {
   const host = loc.hostname;
   const localHost = host === "localhost" || host === "127.0.0.1" || host === "[::1]";
-  if (loc.protocol === "file:" || loc.protocol === "app:" || localHost) {
+  if (loc.protocol === "file:" || loc.protocol === "app:" || localHost || isItchHost(host)) {
     return { origin: PUBLIC_SHARE_ORIGIN, pathname: PUBLIC_SHARE_PATH };
   }
   return { origin: loc.origin, pathname: loc.pathname };

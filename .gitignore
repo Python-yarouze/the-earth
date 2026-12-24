@@ -1,6 +1,7 @@
 node_modules
 dist
 release
+itch
 electron
 assets
 .DS_Store

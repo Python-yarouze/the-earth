@@ -51,29 +51,29 @@ export function splitTipLines(text: string, copied = false): string[] {
     .map((s) => s.trim())
     .filter(Boolean);
   if (copied) {
-    lines.push("リンクをコピーした。");
+    lines.push("リンクをコピーしました。");
   }
   return lines;
 }
 
 export function buildTipText(stage: StageDef | null): string {
   if (stage?.allowPlanets) {
-    return "空をドラッグでカメラ。短くクリックで置く。月は地球の近くで衛星になる。";
+    return "空をドラッグするとカメラが動きます。短くクリックすると置けます。月は地球の近くで衛星になります。";
   }
   if (stage?.canMoveEarth) {
-    return "ドラッグで距離、Shift か『高さ』で上下。空をドラッグでカメラ。";
+    return "ドラッグすると距離が変わります。Shift か『高さ』で上下に動かせます。空をドラッグするとカメラが動きます。";
   }
-  return "START を押す。地球はすでに軌道に乗っている。";
+  return "START を押してください。地球はすでに軌道に乗っています。";
 }
 
 export function simTipText(mood: Mood): string {
   if (mood === "collapsed") {
-    return "バランスが崩れた。宇宙は動き続ける。";
+    return "バランスが崩れた。それでも宇宙は動き続ける。";
   }
   if (mood === "balanced") {
     return "静かなバランス。";
   }
-  return "地球が太陽を1周すると1年。惑星をクリックすると、そこから周りを見る。";
+  return "地球が太陽を1周すると1年。惑星をクリックすると、そこから周りを見られます。";
 }
 
 function renderCreditSection(section: CreditSection): string {
@@ -120,7 +120,7 @@ function displaySettingsFields(settings: DisplaySettings): string {
   const temp = settings.colorTemp.toFixed(2);
   return `<section class="settings-body">
     <h3>表示</h3>
-    <p class="settings-lead">暗いディスプレイでも見やすくするための環境光の調整です。</p>
+    <p class="settings-lead">暗い画面でも見やすいように、明るさと色を調整できます。</p>
     <div class="settings-field">
       <div class="settings-label-row">
         <label for="settings-brightness">明るさ</label>
@@ -181,34 +181,34 @@ function tipsPanel(settings: DisplaySettings): string {
       <div class="tips-body">
         <section>
           <h3>はじめに</h3>
-          <p>いまの地球も、軌道のバランスのうえにある。惑星を置いて START。その軌道が続くかを眺める。</p>
+          <p>いまの地球も、軌道のバランスのうえにある。惑星を置いて START を押すと、軌道を眺められます。</p>
         </section>
         <section>
           <h3>配置</h3>
           <ul>
-            <li>左の惑星を選び、空を短くクリックで置く。</li>
-            <li>惑星をドラッグで距離、Shift＋ドラッグで高さ。スマホは『高さ』をオンにしてドラッグ。</li>
-            <li>空をドラッグでカメラを動かす。</li>
-            <li>月は地球の近くに置くと衛星になる。</li>
-            <li>いらない惑星や追加した太陽は Delete で消せる。</li>
+            <li>左の惑星を選んで、空を短くクリックすると置けます。</li>
+            <li>惑星をドラッグすると距離が変わります。Shift を押しながらドラッグすると、高さを変えられます。スマホでは『高さ』をオンにしてドラッグしてください。</li>
+            <li>空をドラッグすると、カメラが動きます。</li>
+            <li>月は地球の近くに置くと、衛星になります。</li>
+            <li>いらない惑星や追加した太陽は、Delete で消せます。</li>
           </ul>
         </section>
         <section>
           <h3>観察</h3>
           <ul>
-            <li>地球が太陽を1周すると1年。</li>
-            <li>惑星をクリックすると、そこから周りを見る。もう一度クリックか「全体視点」で戻る。</li>
-            <li>速度を変えると、時間の流れが変わる。</li>
-            <li>分析で、速度と重力の矢印が見える。</li>
+            <li>地球が太陽を1周すると1年です。</li>
+            <li>惑星をクリックすると、そこから周りを見られます。もう一度クリックするか「全体視点」で戻れます。</li>
+            <li>速度を変えると、時間の流れが変わります。</li>
+            <li>分析を押すと、速度と重力の矢印が見えます。</li>
           </ul>
         </section>
         <section>
           <h3>楽しみ方</h3>
           <ul>
-            <li>静かなバランスを、ただ眺める。</li>
+            <li>静かなバランスを、ただ眺めるだけ。</li>
             <li>図鑑の惑星を少しずつ増やしていく。</li>
             <li>共有で、誰かが組んだ系を眺める。</li>
-            <li>崩れても宇宙は動き続ける。やり直して、また組む。</li>
+            <li>地球が無くなっても宇宙は動き続けます。何度も組み直して、地球を存続させましょう。</li>
           </ul>
         </section>
         ${displaySettingsFields(settings)}
@@ -343,7 +343,7 @@ function sharePanel(url: string): string {
       <div class="tips-body">
         <section>
           <h3>この軌道</h3>
-          <p>誰かへ渡せる。リンクを開けば、同じ配置を眺められる。</p>
+          <p>リンクをコピーすると、同じ配置を渡せます。</p>
           <p class="share-url">${safe}</p>
           <div class="share-actions">
             <button type="button" class="cta" data-act="share-copy">コピー</button>

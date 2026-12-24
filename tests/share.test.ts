@@ -8,6 +8,7 @@ import {
   decodeSharePayload,
   encodeShare,
   encodeSharePayload,
+  isItchHost,
   PUBLIC_SHARE_ORIGIN,
   PUBLIC_SHARE_PATH,
   readSharePayload,
@@ -115,6 +116,19 @@ describe("share", () => {
       origin: "https://python-yarouze.github.io",
       pathname: "/the-earth/",
     });
+  });
+
+  it("resolveShareBase uses the public Pages URL on itch.io embeds", () => {
+    expect(isItchHost("html-classic.itch.zone")).toBe(true);
+    expect(isItchHost("python-yarouze.itch.io")).toBe(true);
+    expect(
+      resolveShareBase({
+        protocol: "https:",
+        hostname: "html-classic.itch.zone",
+        origin: "https://html-classic.itch.zone",
+        pathname: "/html/1234567/index.html",
+      }),
+    ).toEqual({ origin: PUBLIC_SHARE_ORIGIN, pathname: PUBLIC_SHARE_PATH });
   });
 
   it("drops meteors from the shared payload", () => {

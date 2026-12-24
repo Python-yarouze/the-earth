@@ -1127,7 +1127,7 @@ export class Game {
       }
       this.applyUnlocks();
     }
-    this.flashTipBl(["リンクをコピーした。"]);
+    this.flashTipBl(["リンクをコピーしました。"]);
   }
 
   private shareToX(): void {
@@ -1242,7 +1242,12 @@ export class Game {
     this.hud.on((act, el) => {
       this.sound.resume();
       if (act === "enter" || act === "continue") {
+        const firstPlay = !this.progress.hasPlayed;
         this.enterStage(sandboxStage());
+        if (firstPlay) {
+          this.tipsOpen = true;
+          this.refreshHud();
+        }
         this.sound.click();
       } else if (act === "title") {
         this.stopChimeLoop(false);
